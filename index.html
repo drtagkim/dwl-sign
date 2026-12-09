@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DWL 서명 만들기</title>
+<meta name="description" content="손가락이나 마우스로 서명하고 카카오톡·이메일로 보내거나 PNG로 저장합니다. 서명은 서버로 전송되지 않습니다.">
+<meta property="og:title" content="DWL 서명 만들기">
+<meta property="og:description" content="손가락이나 마우스로 서명하고 바로 보내세요.">
+<meta name="theme-color" content="#111111">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>DWL 서명 만들기</h1>
+  <button type="button" id="link" class="btn sm">주소 복사</button>
+</header>
+
+<main>
+  <div class="tools">
+    <div class="group" role="group" aria-label="펜 색">
+      <button type="button" class="color on" data-color="#111111" style="--c:#111111" aria-label="검정" aria-pressed="true"></button>
+      <button type="button" class="color" data-color="#1d3fbf" style="--c:#1d3fbf" aria-label="파랑" aria-pressed="false"></button>
+      <button type="button" class="color" data-color="#c62828" style="--c:#c62828" aria-label="빨강" aria-pressed="false"></button>
+    </div>
+    <div class="group" role="group" aria-label="펜 굵기">
+      <button type="button" class="btn sm width" data-width="2.5" aria-pressed="false">가늘게</button>
+      <button type="button" class="btn sm width on" data-width="4" aria-pressed="true">보통</button>
+      <button type="button" class="btn sm width" data-width="6.5" aria-pressed="false">굵게</button>
+    </div>
+  </div>
+
+  <div class="pad">
+    <canvas id="canvas" aria-label="서명하는 곳"></canvas>
+    <div id="hint" class="hint">여기에 손가락이나 마우스로 서명하세요</div>
+  </div>
+
+  <div class="tools">
+    <div class="group">
+      <button type="button" id="undo" class="btn sm" disabled>한 획 지우기</button>
+      <button type="button" id="clear" class="btn sm" disabled>전부 지우기</button>
+    </div>
+    <label class="check"><input type="checkbox" id="transparent"> 배경 투명</label>
+  </div>
+
+  <div class="actions">
+    <button type="button" id="share" class="btn primary wide" disabled>공유하기 (카카오톡·메일 등)</button>
+    <button type="button" id="copy" class="btn" disabled>이미지 복사</button>
+    <button type="button" id="mail" class="btn" disabled>이메일 쓰기</button>
+    <button type="button" id="save" class="btn" disabled>파일 저장</button>
+  </div>
+
+  <p id="msg" class="msg" role="status" aria-live="polite"></p>
+  <figure id="result" hidden>
+    <img id="resultImg" alt="만든 서명">
+    <figcaption>그림을 길게 누르거나(휴대폰) 오른쪽 클릭해(컴퓨터) 저장·복사할 수 있습니다.</figcaption>
+  </figure>
+</main>
+
+<footer>
+  서명은 이 기기 안에서만 만들어지며 서버로 전송하거나 저장하지 않습니다.<br>
+  DWL(주) 제작 · 경희대학교 AI교육지원센터 제공
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:#f4f4f4;color:#111;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px max(16px,env(safe-area-inset-left));background:#fff;border-bottom:3px solid #111}
+h1{margin:0;font-size:18px}
+main{width:100%;max-width:760px;margin:0 auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.group{display:flex;gap:6px;align-items:center}
+.btn{min-height:46px;padding:8px 14px;border:1px solid #111;border-radius:10px;background:#fff;color:#111;font:inherit;font-weight:600;cursor:pointer}
+.btn.sm{min-height:36px;padding:4px 11px;font-size:14px}
+.btn.primary,.btn.on{background:#111;color:#fff}
+.btn:disabled{opacity:.35;cursor:default}
+.color{width:36px;height:36px;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:0 0 0 1px #ccc;cursor:pointer}
+.color.on{box-shadow:0 0 0 3px #111}
+.pad{position:relative;height:clamp(220px,42dvh,380px);background:#fff;border:2px solid #111;border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:#999;pointer-events:none}
+.hint[hidden]{display:none}
+.check{display:flex;align-items:center;gap:6px;font-size:14px}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.actions .wide{grid-column:1/-1}
+.msg{margin:0;min-height:1.5em;font-size:14px;text-align:center}
+figure{margin:0;text-align:center}
+figure img{max-width:100%;max-height:200px;border:1px dashed #999;border-radius:8px;background:repeating-conic-gradient(#e6e6e6 0 25%,#fff 0 50%) 0 0/16px 16px}
+figcaption{font-size:13px;color:#555}
+footer{margin-top:auto;padding:12px 16px max(12px,env(safe-area-inset-bottom));text-align:center;font-size:12px;color:#666}
+body{word-break:keep-all}
