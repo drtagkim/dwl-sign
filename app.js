@@ -6,7 +6,9 @@ const strokes = []; // [{color, width, points:[{x,y,w,t}]}] (CSS px, w = 그 지
 let color = '#111111';
 let width = 4;
 let current = null;
-let size = { w: 0, h: 0 };
+let size = { w: 0, h: 0 };       // 지금 서명 칸 크기
+let base = { w: 0, h: 0 };       // 서명을 시작할 때의 크기(획 좌표의 기준)
+let view = { k: 1, dx: 0, dy: 0 }; // 획 좌표 → 화면
 
 /* ---------- 그리기 ---------- */
 function drawStroke(c, s) {
@@ -50,41 +52,54 @@ function addPoint(s, e) {
   const prev = s.points[s.points.length - 1];
   if (!prev) { s.points.push({ x, y, t, w: s.width * (byPressure ? 0.3 + 1.6 * e.pressure : 1) }); return; }
   const dist = Math.hypot(x - prev.x, y - prev.y);
-  if (dist < 1) return; // 손떨림
-  const speed = dist / Math.max(8, t - prev.t); // px/ms
+  if (dist * view.k < 1) return; // 손떨림
+  const speed = (dist * view.k) / Math.max(8, t - prev.t); // 화면 px/ms
   const k = byPressure ? 0.3 + 1.6 * e.pressure : clamp(1.8 - speed * 1.3, 0.35, 1.8);
-  const follow = Math.min(0.6, dist / 16); // 굵기가 갑자기 튀지 않게
+  const follow = Math.min(0.6, (dist * view.k) / 16); // 굵기가 갑자기 튀지 않게
   s.points.push({ x, y, t, w: prev.w + (s.width * k - prev.w) * follow });
 }
 
 function redraw() {
-  ctx.clearRect(0, 0, size.w, size.h);
+  const r = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(r * view.k, 0, 0, r * view.k, r * view.dx, r * view.dy);
   strokes.forEach((s) => drawStroke(ctx, s));
+}
+
+/** 획 전체(처음 칸 크기 포함)가 지금 칸에 들어오게 맞춘다. 좌표는 바꾸지 않아 다시 돌리면 그대로 돌아온다. */
+function fit() {
+  if (!strokes.length) { base = { ...size }; view = { k: 1, dx: 0, dy: 0 }; return; }
+  let x0 = 0, y0 = 0, x1 = base.w, y1 = base.h;
+  for (const s of strokes) for (const p of s.points) {
+    x0 = Math.min(x0, p.x - p.w); y0 = Math.min(y0, p.y - p.w);
+    x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.w);
+  }
+  const k = Math.min(size.w / (x1 - x0), size.h / (y1 - y0));
+  view = { k, dx: (size.w - (x1 - x0) * k) / 2 - x0 * k, dy: (size.h - (y1 - y0) * k) / 2 - y0 * k };
 }
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  // 화면을 돌려도 서명이 잘리지 않게, 좁아진 만큼 줄인다.
-  if (size.w && strokes.length) {
-    const k = Math.min(1, w / size.w, h / size.h);
-    if (k < 1) strokes.forEach((s) => { s.width *= k; s.points.forEach((p) => { p.x *= k; p.y *= k; p.w *= k; }); });
-  }
   size = { w, h };
   const r = window.devicePixelRatio || 1;
   canvas.width = Math.round(w * r);
   canvas.height = Math.round(h * r);
-  ctx.setTransform(r, 0, 0, r, 0, 0);
+  fit();
   redraw();
 }
 
-const at = (e) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left - canvas.clientLeft, y: e.clientY - b.top - canvas.clientTop }; };
+const at = (e) => {
+  const b = canvas.getBoundingClientRect();
+  return { x: (e.clientX - b.left - canvas.clientLeft - view.dx) / view.k, y: (e.clientY - b.top - canvas.clientTop - view.dy) / view.k };
+};
 
 canvas.addEventListener('pointerdown', (e) => {
   if (current || e.button > 0) return; // 두 번째 손가락과 오른쪽 클릭은 무시
   e.preventDefault();
   try { canvas.setPointerCapture(e.pointerId); } catch { /* 일부 브라우저 */ }
-  current = { id: e.pointerId, color, width, points: [] };
+  current = { id: e.pointerId, color, width: width / view.k, points: [] };
   addPoint(current, e);
   strokes.push(current);
   redraw();
@@ -115,8 +130,8 @@ function pick(selector, button) {
 }
 document.querySelectorAll('.color').forEach((b) => b.addEventListener('click', () => { color = b.dataset.color; pick('.color', b); }));
 document.querySelectorAll('.width').forEach((b) => b.addEventListener('click', () => { width = +b.dataset.width; pick('.width', b); }));
-$('undo').addEventListener('click', () => { strokes.pop(); current = null; redraw(); update(); });
-$('clear').addEventListener('click', () => { strokes.length = 0; current = null; redraw(); update(); });
+$('undo').addEventListener('click', () => { strokes.pop(); current = null; if (!strokes.length) fit(); redraw(); update(); });
+$('clear').addEventListener('click', () => { strokes.length = 0; current = null; fit(); redraw(); update(); });
 $('transparent').addEventListener('change', () => { $('result').hidden = true; });
 
 /* ---------- 내보내기 ---------- */
@@ -211,5 +226,15 @@ $('copy').addEventListener('click', copy);
 $('mail').addEventListener('click', mail);
 $('save').addEventListener('click', () => { download(); say('서명 파일을 저장했습니다.'); });
 $('link').addEventListener('click', copyLink);
+
+/* ---------- 전체화면 (지원하는 브라우저만. 아이폰은 지원하지 않음) ---------- */
+const root = document.documentElement;
+if (root.requestFullscreen) {
+  $('full').hidden = false;
+  $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => say('전체화면으로 바꿀 수 없습니다.')));
+  document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? '전체화면 끝' : '전체화면'; });
+}
+// 가로 화면에서 결과 그림은 위에 덮어 보여 주므로, 바깥을 누르면 닫는다.
+$('result').addEventListener('click', (e) => { if (e.target !== $('resultImg')) $('result').hidden = true; });
 
 new ResizeObserver(resize).observe(canvas);

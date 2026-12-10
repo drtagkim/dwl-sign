@@ -8,7 +8,7 @@
 <meta property="og:title" content="DWL 서명 만들기">
 <meta property="og:description" content="손가락이나 마우스로 서명하고 바로 보내세요.">
 <meta name="theme-color" content="#111111">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
@@ -17,7 +17,7 @@
 </header>
 
 <main>
-  <div class="tools">
+  <div class="tools top">
     <div class="group" role="group" aria-label="펜 색">
       <button type="button" class="color on" data-color="#111111" style="--c:#111111" aria-label="검정" aria-pressed="true"></button>
       <button type="button" class="color" data-color="#1d3fbf" style="--c:#1d3fbf" aria-label="파랑" aria-pressed="false"></button>
@@ -35,12 +35,13 @@
     <div id="hint" class="hint">여기에 손가락이나 마우스로 서명하세요</div>
   </div>
 
-  <div class="tools">
+  <div class="tools bottom">
     <div class="group">
       <button type="button" id="undo" class="btn sm" disabled>한 획 지우기</button>
       <button type="button" id="clear" class="btn sm" disabled>전부 지우기</button>
     </div>
     <label class="check"><input type="checkbox" id="transparent"> 배경 투명</label>
+    <button type="button" id="full" class="btn sm" hidden>전체화면</button>
   </div>
 
   <div class="actions">
@@ -61,6 +62,6 @@
   서명은 이 기기 안에서만 만들어지며 서버로 전송하거나 저장하지 않습니다.<br>
   DWL(주) 제작 · 경희대학교 AI교육지원센터 제공
 </footer>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
