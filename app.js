@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
 const ctx = canvas.getContext('2d');
-const strokes = []; // [{color, width, points:[{x,y}]}] (CSS px)
+const strokes = []; // [{color, width, points:[{x,y,w,t}]}] (CSS px, w = 그 지점의 굵기)
 let color = '#111111';
 let width = 4;
 let current = null;
@@ -12,14 +12,49 @@ let size = { w: 0, h: 0 };
 function drawStroke(c, s) {
   const p = s.points;
   c.strokeStyle = c.fillStyle = s.color;
-  c.lineWidth = s.width;
   c.lineCap = c.lineJoin = 'round';
-  if (p.length === 1) { c.beginPath(); c.arc(p[0].x, p[0].y, s.width / 2, 0, Math.PI * 2); c.fill(); return; }
-  c.beginPath();
-  c.moveTo(p[0].x, p[0].y);
-  for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i].x, p[i].y, (p[i].x + p[i + 1].x) / 2, (p[i].y + p[i + 1].y) / 2);
-  c.lineTo(p[p.length - 1].x, p[p.length - 1].y);
-  c.stroke();
+  if (p.length === 1) { c.beginPath(); c.arc(p[0].x, p[0].y, p[0].w / 2, 0, Math.PI * 2); c.fill(); return; }
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (a.w + b.w) / 2 });
+  let from = p[0];
+  for (let i = 1; i < p.length - 1; i++) { const to = mid(p[i], p[i + 1]); curve(c, from, p[i], to); from = to; }
+  const last = p[p.length - 1];
+  curve(c, from, mid(from, last), last);
+}
+
+/** 곡선을 잘게 나눠 굵기를 조금씩 바꾸며 긋는다. */
+function curve(c, a, m, b) {
+  const n = Math.max(1, Math.ceil((Math.hypot(m.x - a.x, m.y - a.y) + Math.hypot(b.x - m.x, b.y - m.y)) / 1.5));
+  let x = a.x, y = a.y;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    const nx = u * u * a.x + 2 * u * t * m.x + t * t * b.x;
+    const ny = u * u * a.y + 2 * u * t * m.y + t * t * b.y;
+    c.lineWidth = a.w + (b.w - a.w) * t;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke();
+    x = nx; y = ny;
+  }
+}
+
+/* ---------- 펜 느낌 ---------- */
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * 점을 더하며 굵기를 정한다.
+ * 펜(애플펜슬·S펜 등)은 누르는 힘으로, 손가락·마우스는 누르는 힘을 알 수 없어
+ * 긋는 속도로 정한다(천천히 = 굵게, 빠르게 = 가늘게).
+ */
+function addPoint(s, e) {
+  const { x, y } = at(e);
+  const t = e.timeStamp;
+  const byPressure = e.pointerType === 'pen' && e.pressure > 0;
+  const prev = s.points[s.points.length - 1];
+  if (!prev) { s.points.push({ x, y, t, w: s.width * (byPressure ? 0.3 + 1.6 * e.pressure : 1) }); return; }
+  const dist = Math.hypot(x - prev.x, y - prev.y);
+  if (dist < 1) return; // 손떨림
+  const speed = dist / Math.max(8, t - prev.t); // px/ms
+  const k = byPressure ? 0.3 + 1.6 * e.pressure : clamp(1.8 - speed * 1.3, 0.35, 1.8);
+  const follow = Math.min(0.6, dist / 16); // 굵기가 갑자기 튀지 않게
+  s.points.push({ x, y, t, w: prev.w + (s.width * k - prev.w) * follow });
 }
 
 function redraw() {
@@ -33,7 +68,7 @@ function resize() {
   // 화면을 돌려도 서명이 잘리지 않게, 좁아진 만큼 줄인다.
   if (size.w && strokes.length) {
     const k = Math.min(1, w / size.w, h / size.h);
-    if (k < 1) strokes.forEach((s) => { s.width *= k; s.points.forEach((p) => { p.x *= k; p.y *= k; }); });
+    if (k < 1) strokes.forEach((s) => { s.width *= k; s.points.forEach((p) => { p.x *= k; p.y *= k; p.w *= k; }); });
   }
   size = { w, h };
   const r = window.devicePixelRatio || 1;
@@ -49,7 +84,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (current || e.button > 0) return; // 두 번째 손가락과 오른쪽 클릭은 무시
   e.preventDefault();
   try { canvas.setPointerCapture(e.pointerId); } catch { /* 일부 브라우저 */ }
-  current = { id: e.pointerId, color, width, points: [at(e)] };
+  current = { id: e.pointerId, color, width, points: [] };
+  addPoint(current, e);
   strokes.push(current);
   redraw();
   update();
@@ -57,7 +93,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!current || e.pointerId !== current.id) return;
   const list = e.getCoalescedEvents?.() || [];
-  (list.length ? list : [e]).forEach((ev) => current.points.push(at(ev)));
+  (list.length ? list : [e]).forEach((ev) => addPoint(current, ev));
   redraw();
 });
 const end = (e) => { if (current && e.pointerId === current.id) current = null; };
@@ -88,8 +124,8 @@ $('transparent').addEventListener('change', () => { $('result').hidden = true; }
 function toPng() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of strokes) for (const p of s.points) {
-    x0 = Math.min(x0, p.x - s.width); y0 = Math.min(y0, p.y - s.width);
-    x1 = Math.max(x1, p.x + s.width); y1 = Math.max(y1, p.y + s.width);
+    x0 = Math.min(x0, p.x - p.w); y0 = Math.min(y0, p.y - p.w);
+    x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.w);
   }
   const pad = 12;
   const w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
