@@ -119,7 +119,7 @@ canvas.addEventListener('pointercancel', end);
 function update() {
   const empty = !strokes.length;
   $('hint').hidden = !empty;
-  for (const id of ['undo', 'clear', 'share', 'copy', 'mail', 'save']) $(id).disabled = empty;
+  for (const id of ['undo', 'clear', 'share', 'copy', 'mail', 'mailLink', 'save']) $(id).disabled = empty;
   $('result').hidden = true;
   say('');
 }
@@ -177,7 +177,7 @@ async function share() {
   const url = toPng();
   const files = [toFile(url)];
   if (navigator.canShare?.({ files })) {
-    try { await navigator.share({ files }); say('공유 창에서 보냈습니다.'); }
+    try { await navigator.share(subject ? { files, title: subject } : { files }); say('공유 창에서 보냈습니다.'); }
     catch (e) { if (e.name !== 'AbortError') { say('공유하지 못했습니다. 아래 그림을 저장해서 보내 주세요.'); showResult(url); } }
     return;
   }
@@ -205,15 +205,52 @@ function download(file = toFile()) {
   setTimeout(() => URL.revokeObjectURL(href), 10000);
 }
 
-// 메일 주소(mailto)로는 파일을 첨부할 수 없어, 그림을 복사해 두고 붙여넣게 한다.
+/** 메일 제목. 따로 정하지 않았으면 “받는주소로 서명을 보내드립니다” */
+const mailSubject = () => subject || (recipient ? `${recipient}로 서명을 보내드립니다` : '서명을 보내드립니다');
+
+/*
+ * 이메일: 파일 공유를 지원하면 공유 창으로 보내 서명이 첨부된 채 메일이 열리게 한다.
+ * 공유 창에는 받는 사람을 넘길 수 없어, 받는 주소는 클립보드에 넣어 둔다.
+ */
 async function mail() {
   const url = toPng();
+  const files = [toFile(url)];
+  if (!navigator.canShare?.({ files })) return mailByLink(url);
+  if (recipient) navigator.clipboard?.writeText(recipient).catch(() => {});
+  const title = mailSubject();
+  try {
+    await navigator.share({ files, title, text: title });
+    say(recipient ? `받는 사람 칸에 붙여넣으세요: ${recipient} (복사해 두었습니다)` : '서명을 첨부해 보냈습니다.');
+  } catch (e) { if (e.name !== 'AbortError') await mailByLink(url); }
+}
+
+// 메일 주소(mailto)로는 받는 사람·제목은 채울 수 있지만 파일은 첨부할 수 없어, 그림을 복사해 둔다.
+async function mailByLink(url = toPng()) {
   const copied = await copyImage(url);
   if (!copied) download(toFile(url));
   const body = copied ? '(여기에 붙여넣기 하면 서명 그림이 들어갑니다.)' : '(방금 저장한 서명 파일을 첨부해 주세요.)';
   say(copied ? '서명을 복사했습니다. 메일 본문에 붙여넣으세요.' : '서명 파일을 저장했습니다. 메일에 첨부하세요.');
-  location.href = `mailto:?subject=${encodeURIComponent('서명 보내드립니다')}&body=${encodeURIComponent(body)}`;
+  location.href = `mailto:${encodeURIComponent(recipient).replace('%40', '@')}?subject=${encodeURIComponent(mailSubject())}&body=${encodeURIComponent(body)}`;
 }
+
+/* ---------- 받는 사람·제목: 주소 끝의 #to=이메일&subject=제목 (# 뒤는 서버로 전송되지 않는다) ---------- */
+let recipient = '';
+let subject = '';
+function readRecipient() {
+  const get = (key) => (new URLSearchParams(location.hash.slice(1)).get(key) || new URLSearchParams(location.search).get(key) || '').trim();
+  const value = get('to');
+  subject = get('subject').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 60);
+  recipient = value.length <= 100 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(value) ? value : '';
+  $('to').hidden = !recipient && !subject;
+  $('toRow').hidden = !recipient;
+  $('toAddr').textContent = recipient;
+  $('subjectRow').hidden = !subject;
+  $('subjectText').textContent = subject;
+  $('mail').classList.toggle('primary', !!recipient);
+  $('mail').title = recipient ? `받는 사람: ${recipient}` : '';
+}
+window.addEventListener('hashchange', readRecipient);
+readRecipient();
 
 async function copyLink() {
   const link = location.origin + location.pathname;
@@ -224,6 +261,7 @@ async function copyLink() {
 $('share').addEventListener('click', share);
 $('copy').addEventListener('click', copy);
 $('mail').addEventListener('click', mail);
+$('mailLink').addEventListener('click', () => mailByLink());
 $('save').addEventListener('click', () => { download(); say('서명 파일을 저장했습니다.'); });
 $('link').addEventListener('click', copyLink);
 
