@@ -119,7 +119,7 @@ canvas.addEventListener('pointercancel', end);
 function update() {
   const empty = !strokes.length;
   $('hint').hidden = !empty;
-  for (const id of ['undo', 'clear', 'share', 'copy', 'mail', 'mailLink', 'save']) $(id).disabled = empty;
+  for (const id of ['undo', 'clear', 'share', 'copy', 'mailLink', 'save']) $(id).disabled = empty;
   $('result').hidden = true;
   say('');
 }
@@ -173,15 +173,25 @@ function showResult(url) {
 
 const inKakao = /KAKAOTALK/i.test(navigator.userAgent);
 
+/*
+ * 공유하기: 카카오톡·메일 등으로 서명 파일을 보낸다.
+ * 받는 사람·제목이 있으면 제목을 함께 넘기고, 공유 창에는 받는 사람을 넘길 수 없어 받는 주소는 클립보드에 넣어 둔다.
+ */
 async function share() {
   const url = toPng();
   const files = [toFile(url)];
   if (navigator.canShare?.({ files })) {
-    try { await navigator.share(subject ? { files, title: subject } : { files }); say('공유 창에서 보냈습니다.'); }
-    catch (e) { if (e.name !== 'AbortError') { say('공유하지 못했습니다. 아래 그림을 저장해서 보내 주세요.'); showResult(url); } }
+    if (recipient) navigator.clipboard?.writeText(recipient).catch(() => {});
+    const title = recipient || subject ? mailSubject() : '';
+    try {
+      await navigator.share(title ? { files, title, text: title } : { files });
+      say(recipient ? `메일이면 받는 사람 칸에 붙여넣으세요: ${recipient} (복사해 두었습니다)` : '공유 창에서 보냈습니다.');
+    } catch (e) { if (e.name !== 'AbortError') { say('공유하지 못했습니다. 아래 그림을 저장해서 보내 주세요.'); showResult(url); } }
     return;
   }
-  say(inKakao ? '카카오톡 안에서는 공유가 막혀 있습니다. 오른쪽 아래 메뉴에서 “다른 브라우저로 열기”를 눌러 주세요.' : '이 브라우저는 파일 공유를 지원하지 않습니다. “이미지 복사”나 “파일 저장”을 사용하세요.');
+  if (inKakao) say('카카오톡 안에서는 공유가 막혀 있습니다. 오른쪽 아래 메뉴에서 “다른 브라우저로 열기”를 눌러 주세요.');
+  else if (recipient) return mailByLink(url); // 파일 공유가 안 되는 컴퓨터: 받는 사람을 채운 메일을 연다
+  else say('이 브라우저는 파일 공유를 지원하지 않습니다. “이미지 복사”나 “파일 저장”을 사용하세요.');
   showResult(url);
 }
 
@@ -208,22 +218,6 @@ function download(file = toFile()) {
 /** 메일 제목. 따로 정하지 않았으면 “받는주소로 서명을 보내드립니다” */
 const mailSubject = () => subject || (recipient ? `${recipient}로 서명을 보내드립니다` : '서명을 보내드립니다');
 
-/*
- * 이메일: 파일 공유를 지원하면 공유 창으로 보내 서명이 첨부된 채 메일이 열리게 한다.
- * 공유 창에는 받는 사람을 넘길 수 없어, 받는 주소는 클립보드에 넣어 둔다.
- */
-async function mail() {
-  const url = toPng();
-  const files = [toFile(url)];
-  if (!navigator.canShare?.({ files })) return mailByLink(url);
-  if (recipient) navigator.clipboard?.writeText(recipient).catch(() => {});
-  const title = mailSubject();
-  try {
-    await navigator.share({ files, title, text: title });
-    say(recipient ? `받는 사람 칸에 붙여넣으세요: ${recipient} (복사해 두었습니다)` : '서명을 첨부해 보냈습니다.');
-  } catch (e) { if (e.name !== 'AbortError') await mailByLink(url); }
-}
-
 // 메일 주소(mailto)로는 받는 사람·제목은 채울 수 있지만 파일은 첨부할 수 없어, 그림을 복사해 둔다.
 async function mailByLink(url = toPng()) {
   const copied = await copyImage(url);
@@ -246,8 +240,6 @@ function readRecipient() {
   $('toAddr').textContent = recipient;
   $('subjectRow').hidden = !subject;
   $('subjectText').textContent = subject;
-  $('mail').classList.toggle('primary', !!recipient);
-  $('mail').title = recipient ? `받는 사람: ${recipient}` : '';
 }
 window.addEventListener('hashchange', readRecipient);
 readRecipient();
@@ -260,7 +252,6 @@ async function copyLink() {
 
 $('share').addEventListener('click', share);
 $('copy').addEventListener('click', copy);
-$('mail').addEventListener('click', mail);
 $('mailLink').addEventListener('click', () => mailByLink());
 $('save').addEventListener('click', () => { download(); say('서명 파일을 저장했습니다.'); });
 $('link').addEventListener('click', copyLink);
